@@ -121,6 +121,9 @@ public class BridgeIngestionService {
 
             // ---- Settle ----
             Transaction tx = settlement.settle(instruction, packetHash, bridgeNodeId, hopCount);
+            if (tx.getStatus() == Transaction.Status.REJECTED) {
+                return IngestResult.invalid(packetHash, "insufficient_balance");
+            }
             return IngestResult.settled(packetHash, tx);
 
         } catch (Exception e) {

@@ -1,4 +1,4 @@
-version: '3.8'
+# version: '3.8'
 
 services:
   # Distributed Cache for Atomic Idempotency Claims (SETNX with 24h TTL)

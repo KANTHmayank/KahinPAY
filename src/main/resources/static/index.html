@@ -1,530 +1,529 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<html class="dark" lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KahinPAY — Pay from anywhere.</title>
+    <title>KahinPAY — Offline Mesh UPI &amp; Settlement Monitor</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B0C0E'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%2310B981'/%3E%3C/svg%3E">
 
-    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <!-- Typography: Inter, Plus Jakarta Sans & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Design System CSS -->
+    <!-- Obsidian Cyber-Fintech Design System -->
     <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-<div class="app-wrapper">
+<body class="kp-body">
 
-    <!-- Top Branding & Architecture Bar -->
-    <header class="top-brand-bar">
-        <div class="brand-container">
-            <div class="brand-logo-icon" aria-hidden="true">
-                <!-- Inline SVG mesh signal icon -->
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="url(#brandGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <defs>
-                        <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stop-color="#7C3AED"/>
-                            <stop offset="100%" stop-color="#06B6D4"/>
-                        </linearGradient>
-                    </defs>
-                    <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
-                    <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
-                    <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
-                    <line x1="12" y1="20" x2="12.01" y2="20"></line>
-                </svg>
-            </div>
-            <div>
-                <div class="brand-title">
-                    <span class="word-kahin">Kahin</span><span class="word-pay">PAY</span>
-                </div>
-                <div class="brand-tagline">Pay from anywhere.</div>
-            </div>
+<!-- Mobile Header Bar (< 1024px) -->
+<header class="kp-mobile-header">
+    <div class="kp-brand">
+        <span class="kp-brand-text">Kahin<span>PAY</span></span>
+        <span class="kp-brand-dot" aria-hidden="true"></span>
+    </div>
+    <nav class="kp-mobile-nav" aria-label="Mobile Screen Switcher">
+        <button type="button" class="kp-mobile-link active" data-screen="pay-vault" onclick="switchScreen('pay-vault')">1. Pay</button>
+        <button type="button" class="kp-mobile-link" data-screen="ble-mesh" onclick="switchScreen('ble-mesh')">2. Mesh</button>
+        <button type="button" class="kp-mobile-link" data-screen="offline-ledger" onclick="switchScreen('offline-ledger')">3. Ledger</button>
+        <button type="button" class="kp-mobile-link" data-screen="attack-lab" onclick="switchScreen('attack-lab')">4. Lab</button>
+    </nav>
+    <button id="mobileModeToggle" class="kp-mobile-mode-btn" type="button" onclick="toggleConnectivityMode()">BLE</button>
+</header>
+
+<!-- Fixed Left Sidebar -->
+<aside class="kp-sidebar" aria-label="Primary Screen Navigation">
+    <div class="kp-sidebar-top">
+        <!-- Brandmark -->
+        <div class="kp-brand kp-brand-desktop">
+            <span class="kp-brand-text">Kahin<span>PAY</span></span>
+            <span class="kp-brand-dot" aria-hidden="true"></span>
         </div>
 
-        <!-- Spec & Architecture Badges -->
-        <div class="spec-badges-bar">
-            <div class="spec-chip spec-chip-gradient">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        <!-- Guided 4-Screen Workflow Navigation -->
+        <nav class="kp-nav" aria-label="Workflow Screens">
+            <button type="button" class="kp-nav-link active" data-screen="pay-vault" onclick="switchScreen('pay-vault')">
+                <svg class="kp-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>
+                    <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
                 </svg>
-                <span>RSA-2048 OAEP + AES-256-GCM</span>
-            </div>
-            <div class="spec-chip spec-chip-gradient">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                </svg>
-                <span>ECDSA secp256r1</span>
-            </div>
-            <div class="spec-chip spec-chip-emerald" id="idempotencyBadge">
-                ⚡ Idempotency: In-Memory (ConcurrentHashMap)
-            </div>
-        </div>
-    </header>
+                <span class="kp-nav-text">Pay &amp; Vault</span>
+                <span class="kp-nav-step">01</span>
+            </button>
 
-    <!-- Main Cockpit (Phone App on Left + Developer Console on Right) -->
-    <main class="main-cockpit">
+            <button type="button" class="kp-nav-link" data-screen="ble-mesh" onclick="switchScreen('ble-mesh')">
+                <svg class="kp-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3"/>
+                    <circle cx="5" cy="5" r="2"/>
+                    <circle cx="19" cy="5" r="2"/>
+                    <circle cx="5" cy="19" r="2"/>
+                    <circle cx="19" cy="19" r="2"/>
+                    <line x1="9.8" y1="9.8" x2="6.5" y2="6.5"/>
+                    <line x1="14.2" y1="9.8" x2="17.5" y2="6.5"/>
+                    <line x1="9.8" y1="14.2" x2="6.5" y2="17.5"/>
+                    <line x1="14.2" y1="14.2" x2="17.5" y2="17.5"/>
+                </svg>
+                <span class="kp-nav-text">BLE Mesh</span>
+                <span id="navBadgeMesh" class="kp-nav-badge">02</span>
+            </button>
+
+            <button type="button" class="kp-nav-link" data-screen="offline-ledger" onclick="switchScreen('offline-ledger')">
+                <svg class="kp-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/>
+                    <path d="M8 7h8"/>
+                    <path d="M8 11h8"/>
+                    <path d="M8 15h5"/>
+                </svg>
+                <span class="kp-nav-text">Offline Ledger</span>
+                <span id="navBadgeLedger" class="kp-nav-badge">03</span>
+            </button>
+
+            <button type="button" class="kp-nav-link" data-screen="attack-lab" onclick="switchScreen('attack-lab')">
+                <svg class="kp-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                </svg>
+                <span class="kp-nav-text">Attack Lab</span>
+                <span id="navBadgeAttack" class="kp-nav-badge">04</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Bottom Interactive Connectivity Toggle Badge -->
+    <div class="kp-sidebar-bottom">
+        <button id="connectivityModeToggle" class="kp-mode-toggle" type="button" role="switch" aria-checked="false" title="Toggle between Offline BLE Mesh Mode and Online 4G Mode">
+            <span class="kp-mode-dot-wrap" aria-hidden="true">
+                <span class="kp-mode-dot-ping"></span>
+                <span class="kp-mode-dot-core"></span>
+            </span>
+            <span class="kp-mode-labels">
+                <span id="connectivityModeTitle" class="kp-mode-title">Offline BLE Mode</span>
+                <span id="connectivityModeSub" class="kp-mode-sub">Local Mesh Active</span>
+            </span>
+            <span class="kp-switch-track" aria-hidden="true">
+                <span class="kp-switch-thumb"></span>
+            </span>
+        </button>
+    </div>
+</aside>
+
+<!-- Main Single-Screen Workflow Viewport -->
+<main class="kp-main">
+    <div class="kp-container kp-stage">
+
+        <!-- Guided Workflow Stepper Header -->
+        <div class="kp-workflow-bar" role="navigation" aria-label="Payment Lifecycle Stepper">
+            <button type="button" class="kp-step-pill active" data-step="pay-vault" onclick="switchScreen('pay-vault')">
+                <span class="kp-step-num">1</span>
+                <span>Pay &amp; Sign</span>
+            </button>
+            <span class="kp-step-arrow" aria-hidden="true">→</span>
+            <button type="button" class="kp-step-pill" data-step="ble-mesh" onclick="switchScreen('ble-mesh')">
+                <span class="kp-step-num">2</span>
+                <span>BLE Gossip &amp; Bridge</span>
+            </button>
+            <span class="kp-step-arrow" aria-hidden="true">→</span>
+            <button type="button" class="kp-step-pill" data-step="offline-ledger" onclick="switchScreen('offline-ledger')">
+                <span class="kp-step-num">3</span>
+                <span>Offline Ledger</span>
+            </button>
+            <span class="kp-step-arrow" aria-hidden="true">→</span>
+            <button type="button" class="kp-step-pill" data-step="attack-lab" onclick="switchScreen('attack-lab')">
+                <span class="kp-step-num">4</span>
+                <span>Attack Lab</span>
+            </button>
+        </div>
 
         <!-- ================================================================
-             Phone Viewport & Native Fintech Mockup (CRED / Navi Inspired)
+             SCREEN 1: PAY & OFFLINE VAULT
              ================================================================ -->
-        <section class="phone-viewport" aria-label="KahinPAY Mobile Application">
-            <div class="phone-frame">
+        <section id="pay-vault" class="kp-screen-view active" aria-label="Pay and Offline Vault">
+            <div class="kp-screen-head-row">
+                <div class="kp-section-header">
+                    <h1 class="kp-h1">Pay &amp; Offline Vault</h1>
+                    <p class="kp-subtitle">Instant local mesh payments without cellular data or internet connectivity</p>
+                </div>
+                <button type="button" class="kp-ghost-nav-btn" onclick="switchScreen('ble-mesh')">
+                    <span>BLE Mesh</span>
+                    <span>→</span>
+                </button>
+            </div>
 
-                <!-- Physical Bezel Notch / Dynamic Island -->
-                <div class="phone-notch" aria-hidden="true">
-                    <div class="phone-camera-lens"></div>
+            <div class="kp-grid-2">
+                <!-- Left Card: Luxury CRED-Style Bank Card -->
+                <div class="kp-vault-card">
+                    <div class="kp-vault-glow" aria-hidden="true"></div>
+
+                    <div class="kp-vault-top">
+                        <div>
+                            <span class="kp-bank-name">HDFC Bank Preferred</span>
+                            <span class="kp-bank-last4">•••• 9821</span>
+                        </div>
+                        <span class="kp-network-pill">RuPay Select</span>
+                    </div>
+
+                    <div class="kp-vault-identity">
+                        <span class="kp-label-caps">Linked UPI Identity</span>
+                        <div class="kp-vpa-row">
+                            <select id="senderVpa" class="kp-vpa-select" aria-label="Active Sender UPI Identity">
+                                <option value="alice@demo" selected>alice@demo</option>
+                                <option value="bob@demo">bob@demo</option>
+                                <option value="carol@demo">carol@demo</option>
+                                <option value="dave@demo">dave@demo</option>
+                            </select>
+                            <span class="kp-vpa-hint">Active Keystore</span>
+                        </div>
+                    </div>
+
+                    <div class="kp-vault-bottom">
+                        <div class="kp-balance-row">
+                            <span class="kp-balance-amount">₹<span id="heroBalanceDisplay">5,000.00</span></span>
+                            <span id="reserveStatusBadge" class="kp-reserve-badge">Offline Reserve Active</span>
+                        </div>
+
+                        <div class="kp-quota-wrap">
+                            <div class="kp-quota-meta">
+                                <span id="quotaSpentLabel">₹0.00 spent</span>
+                                <span id="quotaCapLabel" class="kp-quota-cap">₹5,000.00 quota (0%)</span>
+                            </div>
+                            <div class="kp-quota-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="quotaProgressTrack">
+                                <div class="kp-quota-fill" id="quotaProgressFill" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="phone-screen">
-
-                    <!-- Mobile Status Bar -->
-                    <div class="mobile-status-bar" aria-hidden="true">
-                        <span>9:41</span>
-                        <div class="mobile-status-right">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                                <rect x="2" y="14" width="3" height="7" rx="1"></rect>
-                                <rect x="7" y="10" width="3" height="11" rx="1"></rect>
-                                <rect x="12" y="6" width="3" height="15" rx="1"></rect>
-                                <rect x="17" y="2" width="3" height="19" rx="1"></rect>
-                            </svg>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
-                            </svg>
-                            <svg width="14" height="12" viewBox="0 0 24 24" fill="currentColor">
-                                <rect x="2" y="7" width="18" height="10" rx="2"></rect>
-                                <rect x="21" y="10" width="2" height="4" rx="1"></rect>
-                            </svg>
-                        </div>
-                    </div>
-
-                    <!-- App Top Nav -->
-                    <div class="app-top-nav">
-                        <div class="app-brand">
-                            <span class="word-kahin">Kahin</span><span class="word-pay">PAY</span>
-                        </div>
-                        <div class="connectivity-pill" id="phoneConnPill">
-                            <span class="pulsing-dot"></span>
-                            <span>Offline Mesh</span>
-                        </div>
-                    </div>
-
-                    <!-- 1. Hero Balance Card (Navi UPI / CRED Style) -->
-                    <div class="balance-card-hero">
-                        <div class="balance-label-row">
-                            <span class="balance-label">SECURE OFFLINE BALANCE</span>
-                            <span class="offline-ready-badge">
-                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-                                    <polyline points="20 6 9 17 4 12"></polyline>
-                                </svg>
-                                Offline Ready
+                <!-- Right Card: Send Offline Payment + Inline Real-Time Attack Trigger -->
+                <form class="kp-card kp-pay-card" onsubmit="event.preventDefault(); sendPacket();" novalidate>
+                    <div class="kp-pay-body">
+                        <div class="kp-card-top-row">
+                            <span id="payCardTitle" class="kp-card-title">Send Offline Payment</span>
+                            <span id="payModeBadge" class="kp-direct-badge">
+                                <span class="kp-inline-dot"></span>
+                                <span id="payModeText">Direct Mesh</span>
                             </span>
                         </div>
-                        <div class="balance-amount-display">
-                            <span class="currency-symbol">₹</span>
-                            <span id="heroBalanceDisplay">5,000.00</span>
+
+                        <!-- Recipient Selector -->
+                        <div class="kp-field-group">
+                            <span id="recipientGroupLabel" class="kp-field-label">Select Recipient</span>
+                            <div id="recipientGrid" class="kp-recipient-grid" role="radiogroup" aria-labelledby="recipientGroupLabel">
+                                <button class="kp-recipient-btn active" data-vpa="bob@demo" onclick="selectReceiver('bob@demo', this)" type="button">
+                                    <span class="kp-avatar kp-avatar-emerald">B</span>
+                                    <span class="kp-recipient-meta">
+                                        <span class="kp-recipient-name">Bob</span>
+                                        <span class="kp-recipient-hop">Nearby</span>
+                                    </span>
+                                </button>
+                                <button class="kp-recipient-btn" data-vpa="carol@demo" onclick="selectReceiver('carol@demo', this)" type="button">
+                                    <span class="kp-avatar kp-avatar-cyan">C</span>
+                                    <span class="kp-recipient-meta">
+                                        <span class="kp-recipient-name">Carol</span>
+                                        <span class="kp-recipient-hop">1 Hop</span>
+                                    </span>
+                                </button>
+                                <button class="kp-recipient-btn" data-vpa="dave@demo" onclick="selectReceiver('dave@demo', this)" type="button">
+                                    <span class="kp-avatar kp-avatar-amber">D</span>
+                                    <span class="kp-recipient-meta">
+                                        <span class="kp-recipient-name">Dave</span>
+                                        <span class="kp-recipient-hop">2 Hops</span>
+                                    </span>
+                                </button>
+                            </div>
+                            <select id="receiverVpa" class="kp-sr-only-select" aria-hidden="true" tabindex="-1">
+                                <option value="bob@demo" selected>bob@demo</option>
+                                <option value="carol@demo">carol@demo</option>
+                                <option value="dave@demo">dave@demo</option>
+                                <option value="alice@demo">alice@demo</option>
+                            </select>
                         </div>
-                        <div>
-                            <span class="account-vpa-pill" id="heroSenderVpa">alice@demo</span>
+
+                        <!-- Amount Input & Quick Chips -->
+                        <div class="kp-field-group">
+                            <label class="kp-field-label" for="amount">Amount</label>
+                            <div class="kp-amount-wrap">
+                                <span class="kp-amount-currency">₹</span>
+                                <input id="amount" class="kp-amount-input" type="number" min="1" step="1" placeholder="0" value="380" aria-label="Payment amount in Rupees">
+                            </div>
+                            <div class="kp-quick-chips">
+                                <button class="kp-chip-btn" type="button" onclick="addQuickAmount(100)">+₹100</button>
+                                <button class="kp-chip-btn" type="button" onclick="addQuickAmount(500)">+₹500</button>
+                                <button class="kp-chip-btn" type="button" onclick="addQuickAmount(1000)">+₹1,000</button>
+                            </div>
+                        </div>
+
+                        <!-- 4-Digit Security PIN Boxes -->
+                        <div class="kp-field-group">
+                            <div class="kp-pin-label-row">
+                                <label class="kp-field-label" for="pinDigit1">Security PIN</label>
+                                <span class="kp-pin-hint">4-DIGIT UPI PIN REQUIRED</span>
+                            </div>
+                            <div id="pinSection" class="kp-pin-boxes">
+                                <input id="pinDigit1" class="kp-pin-box" type="password" maxlength="1" inputmode="numeric" pattern="[0-9]" placeholder="•" autocomplete="off" aria-label="UPI PIN digit 1">
+                                <input id="pinDigit2" class="kp-pin-box" type="password" maxlength="1" inputmode="numeric" pattern="[0-9]" placeholder="•" autocomplete="off" aria-label="UPI PIN digit 2">
+                                <input id="pinDigit3" class="kp-pin-box" type="password" maxlength="1" inputmode="numeric" pattern="[0-9]" placeholder="•" autocomplete="off" aria-label="UPI PIN digit 3">
+                                <input id="pinDigit4" class="kp-pin-box" type="password" maxlength="1" inputmode="numeric" pattern="[0-9]" placeholder="•" autocomplete="off" aria-label="UPI PIN digit 4">
+                                <input id="pin" type="hidden" value="">
+                            </div>
+                            <div id="pinErrorMsg" class="kp-pin-error" role="alert"></div>
                         </div>
                     </div>
 
-                    <!-- 2. Pay Card (Replaces Step 1 with Premium Fintech UI) -->
-                    <div class="pay-card-container">
-                        <div>
-                            <div class="card-section-label">PAY TO RECIPIENT</div>
-                            <!-- Avatar Selector Chips -->
-                            <div class="avatar-chips-row" role="radiogroup" aria-label="Select Receiver">
-                                <div class="avatar-chip active" onclick="selectReceiver('bob@demo', this)">
-                                    <div class="avatar-bubble">B</div>
-                                    <span class="avatar-name">Bob</span>
-                                </div>
-                                <div class="avatar-chip" onclick="selectReceiver('carol@demo', this)">
-                                    <div class="avatar-bubble" style="background: linear-gradient(135deg, #EC4899 0%, #8B5CF6 100%);">C</div>
-                                    <span class="avatar-name">Carol</span>
-                                </div>
-                                <div class="avatar-chip" onclick="selectReceiver('dave@demo', this)">
-                                    <div class="avatar-bubble" style="background: linear-gradient(135deg, #3B82F6 0%, #06B6D4 100%);">D</div>
-                                    <span class="avatar-name">Dave</span>
-                                </div>
-                                <div class="avatar-chip" onclick="selectReceiver('alice@demo', this)">
-                                    <div class="avatar-bubble" style="background: linear-gradient(135deg, #10B981 0%, #3B82F6 100%);">A</div>
-                                    <span class="avatar-name">Alice</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Preserved underlying selects for complete backward compatibility -->
-                        <select id="senderVpa" class="hidden-sync-select">
-                            <option value="alice@demo" selected>alice@demo</option>
-                            <option value="bob@demo">bob@demo</option>
-                            <option value="carol@demo">carol@demo</option>
-                        </select>
-                        <select id="receiverVpa" class="hidden-sync-select">
-                            <option value="bob@demo" selected>bob@demo</option>
-                            <option value="carol@demo">carol@demo</option>
-                            <option value="dave@demo">dave@demo</option>
-                            <option value="alice@demo">alice@demo</option>
-                        </select>
-
-                        <!-- Amount Input -->
-                        <div>
-                            <div class="card-section-label">AMOUNT</div>
-                            <div class="amount-input-box">
-                                <span class="amount-symbol">₹</span>
-                                <input type="number" id="amount" value="500" class="large-amount-input" aria-label="Amount in Rupees">
-                            </div>
-                            <!-- Quick amount pills -->
-                            <div class="quick-amounts" style="margin-top: 8px;">
-                                <div class="quick-chip" onclick="setQuickAmount(100)">+₹100</div>
-                                <div class="quick-chip" onclick="setQuickAmount(500)">+₹500</div>
-                                <div class="quick-chip" onclick="setQuickAmount(1000)">+₹1,000</div>
-                                <div class="quick-chip" onclick="setQuickAmount(2000)">+₹2,000</div>
-                            </div>
-                        </div>
-
-                        <!-- UPI PIN Input (Dot Style) -->
-                        <div>
-                            <div class="card-section-label">SECURITY PIN <span class="pin-required-hint">• REQUIRED</span></div>
-                            <div class="pin-section" id="pinSection">
-                                <div class="pin-dots-container" aria-hidden="true">
-                                    <div class="pin-dot" id="pinDot1"></div>
-                                    <div class="pin-dot" id="pinDot2"></div>
-                                    <div class="pin-dot" id="pinDot3"></div>
-                                    <div class="pin-dot" id="pinDot4"></div>
-                                </div>
-                                <input type="password" id="pin" value="" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="••••" required class="underlying-pin-input" aria-label="4 digit UPI PIN">
-                            </div>
-                            <div id="pinErrorMsg" class="pin-error-msg" role="alert"></div>
-                        </div>
-
-                        <!-- Full-width Gradient Pay Button -->
-                        <button id="payButton" class="btn-pay-gradient" onclick="sendPacket()">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    <!-- Primary Action & Inline Real-Time Attack Trigger -->
+                    <div class="kp-pay-actions-stack">
+                        <button id="payButton" class="kp-pay-btn" type="submit">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
                             </svg>
-                            <span>Pay Securely (Offline)</span>
+                            <span id="payButtonLabel">Pay Securely (Offline)</span>
                         </button>
-                    </div>
 
-                    <!-- 3. Payment Status Timeline (Step 1-4 Lighting Up) -->
-                    <div class="timeline-card" aria-label="Payment Hop Progression">
-                        <div class="timeline-steps">
-                            <div class="timeline-step" id="timelineStep1">
-                                <div class="step-marker">1</div>
-                                <div class="step-details">
-                                    <span class="step-title">Signed & Encrypted</span>
-                                    <span class="step-subtext">ECDSA secp256r1 + RSA-2048 / AES-GCM</span>
-                                </div>
-                            </div>
-                            <div class="timeline-step" id="timelineStep2">
-                                <div class="step-marker">2</div>
-                                <div class="step-details">
-                                    <span class="step-title">Hopping Mesh</span>
-                                    <span class="step-subtext">Epidemic gossip across Bluetooth peers</span>
-                                </div>
-                            </div>
-                            <div class="timeline-step" id="timelineStep3">
-                                <div class="step-marker">3</div>
-                                <div class="step-details">
-                                    <span class="step-title">Reached 4G Bridge</span>
-                                    <span class="step-subtext">Uploaded to bank backend API</span>
-                                </div>
-                            </div>
-                            <div class="timeline-step" id="timelineStep4">
-                                <div class="step-marker">4</div>
-                                <div class="step-details">
-                                    <span class="step-title">Settled on Ledger</span>
-                                    <span class="step-subtext">Deduplicated & settled atomically</span>
-                                </div>
+                        <div class="kp-inline-threat-bar">
+                            <span class="kp-threat-label">LIVE ATTACK:</span>
+                            <div class="kp-threat-actions">
+                                <button type="button" class="kp-threat-chip" onclick="injectLiveThreat('replay')" title="Inject cloned replay packet into Relay Node-1 and watch it race in BLE Mesh">
+                                    ⚡ Replay in Mesh
+                                </button>
+                                <button type="button" class="kp-threat-chip" onclick="injectLiveThreat('spoof')" title="Inject forged ECDSA signature packet as Eve into Relay Node-1">
+                                    ⚔️ Spoof (Eve)
+                                </button>
                             </div>
                         </div>
                     </div>
+                </form>
+            </div>
+        </section>
 
-                    <!-- 4. Result Bottom Sheet (Navi UPI Style Modal) -->
-                    <div class="bottom-sheet-overlay" id="bottomSheetOverlay">
-                        <div class="bottom-sheet-content">
-                            <div class="result-icon-circle" id="sheetIconCircle">
-                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#00D26A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="20 6 9 17 4 12"></polyline>
-                                </svg>
-                            </div>
-                            <div class="result-status-title" id="sheetTitle">Payment Settled Offline</div>
-                            <div class="result-amount" id="sheetAmount">₹500.00</div>
-                            <div class="result-badge" id="sheetBadge">Verified via Mesh Bridge</div>
-                            <div class="result-meta-row" id="sheetMeta"></div>
-                            <button class="btn-dismiss-sheet" onclick="closeResultSheet()">Done</button>
-                        </div>
+        <!-- ================================================================
+             SCREEN 2: LIVE BLE MESH TOPOLOGY
+             ================================================================ -->
+        <section id="ble-mesh" class="kp-screen-view" aria-label="Live BLE Mesh Topology">
+            <div class="kp-screen-head-row">
+                <div class="kp-section-header">
+                    <h2 class="kp-h2">Live BLE Mesh Topology</h2>
+                    <p class="kp-subtitle">Multi-hop localized peer routing to the nearest internet bridge</p>
+                </div>
+                <div class="kp-head-nav-pair">
+                    <button type="button" class="kp-ghost-nav-btn" onclick="switchScreen('pay-vault')">← Pay &amp; Vault</button>
+                    <button type="button" class="kp-ghost-nav-btn kp-ghost-emerald" onclick="switchScreen('offline-ledger')">Offline Ledger →</button>
+                </div>
+            </div>
+
+            <div class="kp-card kp-mesh-card">
+                <!-- Control Header with Gossip, Bridge Upload & Real-Time Attack Buttons -->
+                <div class="kp-mesh-topbar">
+                    <div class="kp-mesh-status">
+                        <span class="kp-mono-label">STATUS:</span>
+                        <span class="kp-mesh-status-pill">
+                            <span class="kp-pulse-dot"></span>
+                            <span id="meshStatusText">Mesh Connected · 3 Hops to Bridge</span>
+                        </span>
                     </div>
 
+                    <div class="kp-mesh-actions">
+                        <button id="btnGossip" class="kp-btn-secondary" type="button" onclick="gossip()">1. Gossip Round</button>
+                        <button id="btnBridgeUpload" class="kp-btn-secondary kp-btn-emerald-text" type="button" onclick="flushBridges()">2. Bridge Upload</button>
+                        <span class="kp-action-divider" aria-hidden="true"></span>
+                        <button id="btnMeshReplay" class="kp-btn-threat" type="button" onclick="injectLiveThreat('replay', { stayOnMesh: true })" title="Inject captured packet clone into Relay Node-1 to race through mesh">
+                            ⚡ Inject Replay
+                        </button>
+                        <button id="btnMeshSpoof" class="kp-btn-threat" type="button" onclick="injectLiveThreat('spoof', { stayOnMesh: true })" title="Inject forged ECDSA packet into Relay Node-1">
+                            ⚔️ Spoof (Eve)
+                        </button>
+                        <button id="btnReset" class="kp-btn-secondary kp-btn-muted" type="button" onclick="resetMesh()">Reset</button>
+                    </div>
+                </div>
+
+                <!-- Spacious SVG Topology Canvas -->
+                <div class="kp-mesh-canvas">
+                    <svg id="meshSvg" class="kp-mesh-svg" viewBox="0 0 880 230" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Live Bluetooth LE mesh network topology">
+                    </svg>
+                </div>
+
+                <!-- Live Engine Telemetry + Attack Alert Banner -->
+                <div id="meshThreatNotice" class="kp-mesh-notice hidden" role="status">
+                    <span id="meshThreatNoticeText">Threat packet intercepted at Bank Backend.</span>
+                    <button type="button" class="kp-notice-link" onclick="switchScreen('attack-lab')">Inspect in Attack Lab →</button>
+                </div>
+
+                <div class="kp-mesh-footer">
+                    <span id="cacheInfo" class="kp-mono-meta">Active Store: Loading...</span>
+                    <span class="kp-mono-meta">ECDSA secp256r1 · TTL 5 Hops</span>
                 </div>
             </div>
         </section>
 
         <!-- ================================================================
-             Developer Console & Mesh Controls (Pass 2)
-             Segmented Tabs: [Mesh] [Ledger] [Security]
+             SCREEN 3: OFFLINE LEDGER
              ================================================================ -->
-        <section class="dev-cockpit" aria-label="Developer Orchestration Console">
-
-            <!-- Console Header with Segmented Tabs -->
-            <div class="console-header-row">
-                <div class="console-title-group">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#06B6D4" stroke-width="2.2">
-                        <circle cx="12" cy="12" r="3"></circle>
-                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                    </svg>
-                    <span style="font-size: 16px; font-weight: 800; color: #FFFFFF;">Under the Hood</span>
+        <section id="offline-ledger" class="kp-screen-view" aria-label="Offline Ledger">
+            <div class="kp-screen-head-row">
+                <div class="kp-section-header">
+                    <h2 class="kp-h2">Offline Ledger</h2>
+                    <p class="kp-subtitle">Chronological verifiable records cached locally and synchronized upon bridge contact</p>
                 </div>
-
-                <!-- Tab Buttons -->
-                <div class="console-tabs" role="tablist" aria-label="Console Views">
-                    <button class="tab-btn active" role="tab" aria-selected="true" data-tab="mesh" onclick="switchConsoleTab('mesh')">
-                        <span>📡</span>
-                        <span>Mesh</span>
-                    </button>
-                    <button class="tab-btn" role="tab" aria-selected="false" data-tab="ledger" onclick="switchConsoleTab('ledger')">
-                        <span>🏦</span>
-                        <span>Ledger</span>
-                    </button>
-                    <button class="tab-btn" role="tab" aria-selected="false" data-tab="security" onclick="switchConsoleTab('security')">
-                        <span>🛡️</span>
-                        <span>Security</span>
-                    </button>
+                <div class="kp-head-nav-pair">
+                    <button type="button" class="kp-ghost-nav-btn" onclick="switchScreen('ble-mesh')">← BLE Mesh</button>
+                    <button type="button" class="kp-ghost-nav-btn" onclick="switchScreen('pay-vault')">+ New Payment</button>
+                    <button type="button" class="kp-ghost-nav-btn kp-ghost-emerald" onclick="switchScreen('attack-lab')">Attack Lab →</button>
                 </div>
             </div>
 
-            <!-- ============================================================
-                 TAB 1: MESH TAB
-                 ============================================================ -->
-            <div class="tab-panel active" id="tab-mesh" role="tabpanel">
-
-                <!-- 1. Numbered Action Bar -->
-                <div class="mesh-actions-bar">
-                    <div class="mesh-actions-left">
-                        <button class="btn-action-step" onclick="gossip()">
-                            <span class="step-badge">1</span>
-                            <span>Gossip Round</span>
-                        </button>
-                        <button class="btn-action-step" onclick="flushBridges()">
-                            <span class="step-badge">2</span>
-                            <span>Bridge Upload</span>
-                        </button>
-                    </div>
-                    <div>
-                        <button class="btn-action-reset" onclick="resetMesh()" title="Clear all packets and idempotency cache">
-                            <span>🗑</span>
-                            <span>Reset</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- 2. Interactive SVG Mesh Topology Graph -->
-                <div class="mesh-graph-card">
-                    <div class="dev-card-header" style="border-bottom:none; margin-bottom: 0;">
-                        <span class="dev-card-title">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00D26A" stroke-width="2.5">
-                                <circle cx="12" cy="12" r="10"></circle>
-                                <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-                            </svg>
-                            Live Bluetooth Mesh Topology & Carrier Links
-                        </span>
-                        <span class="small" id="cacheInfo">Loading engine...</span>
-                    </div>
-
-                    <div class="mesh-svg-container">
-                        <svg id="meshSvg" viewBox="0 0 680 320" xmlns="http://www.w3.org/2000/svg">
-                            <!-- Dynamically generated by app.js renderMeshGraph() -->
-                        </svg>
-                    </div>
-                </div>
-
-                <!-- 3. Attack Lab -->
-                <div class="attack-lab-card">
-                    <div class="attack-lab-header">
-                        <div class="attack-lab-title">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F43F5E" stroke-width="2.2">
-                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                                <line x1="12" y1="8" x2="12" y2="12"></line>
-                                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                            </svg>
-                            <span>Attack Lab — Non-Repudiation Defense</span>
-                        </div>
-                        <span class="attack-lab-badge">Threat Simulation</span>
-                    </div>
-                    <p class="attack-lab-desc">
-                        Eve forges a payment as Alice; ECDSA verification rejects it with <code>invalid_sender_signature</code>.
-                    </p>
-                    <div class="attack-lab-controls">
-                        <button class="btn-attack-spoof" onclick="sendSpoofedPacket()">
-                            <span>⚔️</span>
-                            <span>Inject Spoofed Packet (Eve)</span>
-                        </button>
-                        <div id="attackStatusIndicator" class="attack-status-indicator">
-                            <span>Status: Ready to test</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 4. Compact Mesh Device Cards -->
-                <div class="dev-card">
-                    <div class="dev-card-header">
-                        <span class="dev-card-title">📱 Mesh Virtual Devices</span>
-                        <span class="small">Holding packet buffers</span>
-                    </div>
-                    <div id="devices"></div>
-                </div>
-
-            </div>
-
-            <!-- ============================================================
-                 TAB 2: LEDGER TAB
-                 ============================================================ -->
-            <div class="tab-panel" id="tab-ledger" role="tabpanel">
-
-                <!-- Bank Accounts & Keys -->
-                <div class="dev-card">
-                    <div class="dev-card-header">
-                        <span class="dev-card-title">🏦 Bank Accounts & Public Keys</span>
-                        <span class="small">Cryptographic Identities</span>
-                    </div>
-                    <table id="accounts-table">
+            <div class="kp-card kp-ledger-card">
+                <div class="kp-table-scroll">
+                    <table id="tx-table" class="kp-ledger-table">
                         <thead>
                             <tr>
-                                <th>VPA</th>
-                                <th>Account Holder</th>
-                                <th>Ledger Balance</th>
-                                <th>Registered Public Key (ECDSA)</th>
+                                <th>Merchant / Contact</th>
+                                <th>Date &amp; Time</th>
+                                <th>Route Hops</th>
+                                <th class="kp-text-right">Amount</th>
+                                <th class="kp-text-right">Status</th>
                             </tr>
                         </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-
-                <!-- Transaction Ledger -->
-                <div class="dev-card">
-                    <div class="dev-card-header">
-                        <span class="dev-card-title">📜 Immutable Transaction Ledger</span>
-                        <span class="small">Settled via Bridge Relays</span>
-                    </div>
-                    <table id="tx-table">
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>From</th>
-                                <th>To</th>
-                                <th>Amount</th>
-                                <th>Status</th>
-                                <th>Bridge Node</th>
-                                <th>Hops</th>
-                                <th>Settled At</th>
+                        <tbody id="ledgerBody">
+                            <tr class="kp-ledger-empty">
+                                <td colspan="5">No offline mesh transactions yet — submit a payment or simulate an attack.</td>
                             </tr>
-                        </thead>
-                        <tbody></tbody>
+                        </tbody>
                     </table>
                 </div>
-
-                <!-- Ingestion Telemetry Activity Log -->
-                <div class="dev-card">
-                    <div class="dev-card-header">
-                        <span class="dev-card-title">🪵 Live Ingestion Telemetry</span>
-                        <span class="small">Audit Log</span>
-                    </div>
-                    <div id="log"></div>
-                </div>
-
             </div>
-
-            <!-- ============================================================
-                 TAB 3: SECURITY TAB
-                 ============================================================ -->
-            <div class="tab-panel" id="tab-security" role="tabpanel">
-
-                <div class="security-grid">
-
-                    <!-- Feature Card 1 -->
-                    <div class="security-feature-card">
-                        <div class="security-card-header">
-                            <div class="security-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2">
-                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                                </svg>
-                            </div>
-                            <span class="security-card-title">Hybrid Cryptography</span>
-                        </div>
-                        <div class="security-spec-tag">RSA-2048 OAEP + AES-256-GCM</div>
-                        <p class="security-card-desc">
-                            End-to-end payload confidentiality. Untrusted intermediary mesh devices cannot read or modify payment data.
-                        </p>
-                    </div>
-
-                    <!-- Feature Card 2 -->
-                    <div class="security-feature-card">
-                        <div class="security-card-header">
-                            <div class="security-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00D26A" stroke-width="2">
-                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                                    <polyline points="9 12 11 14 15 10"></polyline>
-                                </svg>
-                            </div>
-                            <span class="security-card-title">Sender Authenticity</span>
-                        </div>
-                        <div class="security-spec-tag">ECDSA NIST P-256 (secp256r1)</div>
-                        <p class="security-card-desc">
-                            Non-repudiation guarantee. Sender signs canonical payload with device private key; bank verifies before debit.
-                        </p>
-                    </div>
-
-                    <!-- Feature Card 3 -->
-                    <div class="security-feature-card">
-                        <div class="security-card-header">
-                            <div class="security-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#06B6D4" stroke-width="2">
-                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                                </svg>
-                            </div>
-                            <span class="security-card-title">Atomic Idempotency Engine</span>
-                        </div>
-                        <div class="security-spec-tag">ConcurrentHashMap / Redis SETNX</div>
-                        <p class="security-card-desc">
-                            Exactly-once settlement. SHA-256 ciphertext hash claim deduplicates simultaneous bridge uploads before decryption.
-                        </p>
-                    </div>
-
-                    <!-- Feature Card 4 -->
-                    <div class="security-feature-card">
-                        <div class="security-card-header">
-                            <div class="security-icon-box">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <polyline points="12 6 12 12 16 14"></polyline>
-                                </svg>
-                            </div>
-                            <span class="security-card-title">Replay Attack Protection</span>
-                        </div>
-                        <div class="security-spec-tag">24-Hour Validity Window + UUID Nonce</div>
-                        <p class="security-card-desc">
-                            Server rejects stale or future-dated packets. Dynamic UUID nonces ensure repeat payments are unique.
-                        </p>
-                    </div>
-
-                </div>
-
-            </div>
-
         </section>
 
-    </main>
+        <!-- ================================================================
+             SCREEN 4: SECURITY & ATTACK LAB
+             ================================================================ -->
+        <section id="attack-lab" class="kp-screen-view" aria-label="Security and Attack Lab">
+            <div class="kp-screen-head-row">
+                <div class="kp-section-header">
+                    <h2 class="kp-h2">Security &amp; Attack Lab</h2>
+                    <p class="kp-subtitle">Zero-trust verification, real-time replay racing, and cryptographic validation</p>
+                </div>
+                <div class="kp-head-nav-pair">
+                    <button type="button" class="kp-ghost-nav-btn" onclick="switchScreen('offline-ledger')">← Offline Ledger</button>
+                    <button type="button" class="kp-ghost-nav-btn kp-ghost-emerald" onclick="switchScreen('pay-vault')">Back to Pay &amp; Vault →</button>
+                </div>
+            </div>
 
-    <!-- Toast Notification Container -->
-    <div id="toast-container" aria-live="polite"></div>
+            <div class="kp-grid-2">
+                <!-- Left Card: Cryptographic Verification -->
+                <div class="kp-card kp-security-card">
+                    <div class="kp-security-inner">
+                        <div class="kp-card-top-row">
+                            <span class="kp-card-title">Cryptographic Verification</span>
+                            <span id="cryptoEnclaveLabel" class="kp-enclave-tag">Keystore Enclave</span>
+                        </div>
 
-</div>
+                        <div class="kp-check-list">
+                            <div class="kp-check-item kp-check-item-with-key">
+                                <div class="kp-check-main">
+                                    <svg class="kp-check-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                                        <polyline points="22 4 12 14.01 9 11.01"/>
+                                    </svg>
+                                    <span>ECDSA secp256r1: Valid</span>
+                                </div>
+                                <button id="copyActiveKeyBtn" class="kp-copy-key-btn" type="button" onclick="copyActiveSenderKey()" title="Copy active sender ECDSA public key">
+                                    <span id="activeKeyPreview">Key...</span>
+                                    <span>Copy</span>
+                                </button>
+                            </div>
 
-<!-- Client App Script -->
+                            <div class="kp-check-item">
+                                <svg class="kp-check-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                                    <polyline points="22 4 12 14.01 9 11.01"/>
+                                </svg>
+                                <span>RSA-2048 + AES-256-GCM Encrypted</span>
+                            </div>
+
+                            <div class="kp-check-item">
+                                <svg id="redisCheckIcon" class="kp-check-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                                    <polyline points="22 4 12 14.01 9 11.01"/>
+                                </svg>
+                                <span id="idempotencyCheckLabel">Redis SETNX Idempotency Active</span>
+                            </div>
+                        </div>
+
+                        <div class="kp-kv-grid">
+                            <div class="kp-kv-box">
+                                <span class="kp-kv-label">Nonce Freshness</span>
+                                <span class="kp-kv-value">UUID v4 + 24h Window</span>
+                            </div>
+                            <div class="kp-kv-box">
+                                <span class="kp-kv-label">Payload Integrity</span>
+                                <span class="kp-kv-value">AES-GCM Auth Tag (0-Tamper)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Card: Adversary Simulator -->
+                <div id="adversaryCard" class="kp-card kp-adversary-card">
+                    <div class="kp-adversary-inner">
+                        <div class="kp-card-top-row">
+                            <span class="kp-card-title">Adversary Simulator</span>
+                            <button id="defenseGateToggle" class="kp-defense-toggle" type="button" onclick="toggleDefenseGate()" title="Switch between real Redis SETNX protection and unprotected baseline demo">
+                                <span class="kp-defense-dot"></span>
+                                <span id="defenseGateLabel">Redis SETNX: ARMED</span>
+                            </button>
+                        </div>
+
+                        <!-- Attack Actions: Instant Probe + Real-Time Mesh Race -->
+                        <div class="kp-attack-btn-grid">
+                            <button id="replayAttackBtn" class="kp-replay-btn" type="button" onclick="runAttackSimulation()">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m8 2 1.88 1.88"/>
+                                    <path d="M14.12 3.88 16 2"/>
+                                    <path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/>
+                                    <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/>
+                                    <path d="M12 20v-9"/>
+                                    <path d="M6.53 9C4.6 8.8 3 7.1 3 5"/>
+                                    <path d="M6 13H2"/>
+                                    <path d="M3 21c0-2.1 1.7-3.9 3.8-4"/>
+                                    <path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/>
+                                    <path d="M22 13h-4"/>
+                                    <path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/>
+                                </svg>
+                                <span>Simulate Replay Attack</span>
+                            </button>
+                            <button id="meshRaceBtn" class="kp-race-btn" type="button" onclick="injectLiveThreat('replay')">
+                                <span>⚡</span>
+                                <span>Race Replay in BLE Mesh</span>
+                            </button>
+                        </div>
+
+                        <!-- Verification Terminal -->
+                        <div class="kp-terminal-wrap">
+                            <span class="kp-field-label">Verification Terminal</span>
+                            <div id="terminalLog" class="kp-terminal" aria-live="polite">
+                                <div class="kp-log-muted">[Ready] Epidemic gossip + Redis SETNX idempotency gate armed.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="kp-adversary-footer">
+                        <span>Epidemic Gossip + Redis SETNX</span>
+                        <span id="adversaryStateLabel" class="kp-safe-state">Safe State Preserved</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Minimal Protocol Footer -->
+        <footer class="kp-footer">
+            <span>KahinPAY Offline Mesh Protocol</span>
+            <span>ECDSA secp256r1 · RSA-2048 + AES-256-GCM · Redis SETNX</span>
+        </footer>
+
+    </div>
+</main>
+
+<!-- Subtle Toast Notification Container -->
+<div id="toast-container" class="kp-toast-container" aria-live="polite"></div>
+
 <script src="app.js"></script>
 </body>
 </html>

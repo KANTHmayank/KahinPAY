@@ -8,7 +8,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Public REST surface.
@@ -32,6 +34,11 @@ public class ApiController {
     @Autowired private IdempotencyService idempotency;
     @Autowired private com.demo.upimesh.crypto.DigitalSignatureService signatureService;
     @Autowired private com.demo.upimesh.crypto.HybridCryptoService crypto;
+
+    private volatile MeshPacket lastSettledPacket;
+    private final Map<String, PacketMeta> packetMetaById = new ConcurrentHashMap<>();
+
+    private record PacketMeta(String senderVpa, String receiverVpa, BigDecimal amount) {}
 
     // ------------------------------------------------------------------ key
 
@@ -70,6 +77,7 @@ public class ApiController {
                 req.ttl == null ? 5 : req.ttl);
 
         String startDevice = req.startDevice == null ? "phone-alice" : req.startDevice;
+        packetMetaById.put(packet.getPacketId(), new PacketMeta(req.senderVpa, req.receiverVpa, req.amount));
         mesh.inject(startDevice, packet);
 
         return ResponseEntity.ok(Map.of(
@@ -78,6 +86,88 @@ public class ApiController {
                 "ttl", packet.getTtl(),
                 "injectedAt", startDevice
         ));
+    }
+
+    /**
+     * Demo helper: simulate a replay attack by re-submitting a previously claimed
+     * MeshPacket through the real BridgeIngestionService -> IdempotencyService gate.
+     */
+    @PostMapping("/demo/replay")
+    public ResponseEntity<?> demoReplay(@RequestBody(required = false) DemoSendRequest req) throws Exception {
+        MeshPacket replayPacket = this.lastSettledPacket;
+        PacketMeta meta = replayPacket != null ? packetMetaById.get(replayPacket.getPacketId()) : null;
+
+        if (replayPacket == null) {
+            String sender = (req != null && req.senderVpa != null && !req.senderVpa.isBlank())
+                    ? req.senderVpa : "alice@demo";
+            String receiver = (req != null && req.receiverVpa != null && !req.receiverVpa.isBlank())
+                    ? req.receiverVpa : "bob@demo";
+            if (sender.equals(receiver)) {
+                receiver = "bob@demo".equals(sender) ? "carol@demo" : "bob@demo";
+            }
+            BigDecimal amount = (req != null && req.amount != null && req.amount.signum() > 0)
+                    ? req.amount : new BigDecimal("380.00");
+
+            replayPacket = demo.createPacket(sender, receiver, amount, "1234", 5);
+            String originalHash = crypto.hashCiphertext(replayPacket.getCiphertext());
+            idempotency.claim(originalHash);
+            meta = new PacketMeta(sender, receiver, amount);
+            packetMetaById.put(replayPacket.getPacketId(), meta);
+        }
+
+        String idempMode = idempotency.isUsingRedis()
+                ? "Redis (Distributed SETNX)" : "In-Memory (ConcurrentHashMap)";
+        String packetHash = crypto.hashCiphertext(replayPacket.getCiphertext());
+        String shortHash = packetHash != null && packetHash.length() >= 8 ? packetHash.substring(0, 8) : packetHash;
+
+        if (req != null && Boolean.TRUE.equals(req.injectToMesh)) {
+            MeshPacket cloned = new MeshPacket();
+            cloned.setPacketId(UUID.randomUUID().toString());
+            cloned.setTtl(req.ttl == null ? 5 : req.ttl);
+            cloned.setCreatedAt(Instant.now().toEpochMilli());
+            cloned.setCiphertext(replayPacket.getCiphertext());
+
+            String startDevice = (req.startDevice != null && !req.startDevice.isBlank())
+                    ? req.startDevice : "phone-stranger1";
+            if (meta != null) {
+                packetMetaById.put(cloned.getPacketId(), meta);
+            }
+            mesh.inject(startDevice, cloned);
+
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("packetId", cloned.getPacketId());
+            body.put("shortPacketId", cloned.getPacketId().substring(0, 8));
+            body.put("packetHash", packetHash);
+            body.put("shortHash", shortHash);
+            body.put("injectedAt", startDevice);
+            body.put("status", "REPLAY_INJECTED_IN_MESH");
+            body.put("idempotencyMode", idempMode);
+            body.put("cacheSize", idempotency.size());
+            body.put("senderVpa", meta != null ? meta.senderVpa() : "alice@demo");
+            body.put("receiverVpa", meta != null ? meta.receiverVpa() : "bob@demo");
+            body.put("amount", meta != null ? meta.amount() : new BigDecimal("380.00"));
+            body.put("checkedAt", Instant.now().toString());
+            return ResponseEntity.ok(body);
+        }
+
+        BridgeIngestionService.IngestResult r = bridge.ingest(replayPacket, "adversary-replay", 0);
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("packetId", replayPacket.getPacketId());
+        body.put("shortPacketId", replayPacket.getPacketId().substring(0, 8));
+        body.put("packetHash", r.packetHash());
+        body.put("shortHash", r.packetHash() != null && r.packetHash().length() >= 8
+                ? r.packetHash().substring(0, 8) : r.packetHash());
+        body.put("outcome", r.outcome());
+        body.put("reason", r.reason() != null ? r.reason() : "duplicate_idempotency_hit");
+        body.put("idempotencyMode", idempMode);
+        body.put("cacheSize", idempotency.size());
+        body.put("hopCount", 0);
+        body.put("senderVpa", meta != null ? meta.senderVpa() : "alice@demo");
+        body.put("receiverVpa", meta != null ? meta.receiverVpa() : "bob@demo");
+        body.put("amount", meta != null ? meta.amount() : new BigDecimal("380.00"));
+        body.put("checkedAt", Instant.now().toString());
+        return ResponseEntity.ok(body);
     }
 
     /**
@@ -123,6 +213,7 @@ public class ApiController {
         public String pin;
         public Integer ttl;
         public String startDevice;
+        public Boolean injectToMesh;
     }
 
     // -------------------------------------------------------------- mesh sim
@@ -175,6 +266,9 @@ public class ApiController {
             BridgeIngestionService.IngestResult r =
                     bridge.ingest(up.packet(), up.bridgeNodeId(), 5 - up.packet().getTtl());
             synchronized (results) {
+                if ("SETTLED".equals(r.outcome())) {
+                    this.lastSettledPacket = up.packet();
+                }
                 results.add(Map.of(
                         "bridgeNode", up.bridgeNodeId(),
                         "packetId", up.packet().getPacketId().substring(0, 8),
@@ -195,6 +289,8 @@ public class ApiController {
     public Map<String, Object> meshReset() {
         mesh.resetMesh();
         idempotency.clear();
+        this.lastSettledPacket = null;
+        packetMetaById.clear();
         return Map.of("status", "mesh and idempotency cache cleared");
     }
 
@@ -212,6 +308,9 @@ public class ApiController {
             @RequestHeader(value = "X-Hop-Count", defaultValue = "0") int hopCount) {
 
         BridgeIngestionService.IngestResult r = bridge.ingest(packet, bridgeNodeId, hopCount);
+        if ("SETTLED".equals(r.outcome())) {
+            this.lastSettledPacket = packet;
+        }
         return ResponseEntity.ok(r);
     }
 

@@ -1,5 +1,6 @@
 package com.demo.upimesh;
 
+import com.demo.upimesh.controller.ApiController;
 import com.demo.upimesh.crypto.DigitalSignatureService;
 import com.demo.upimesh.crypto.HybridCryptoService;
 import com.demo.upimesh.crypto.ServerKeyHolder;
@@ -35,10 +36,11 @@ class IdempotencyConcurrencyTest {
     @Autowired private HybridCryptoService crypto;
     @Autowired private ServerKeyHolder serverKey;
     @Autowired private DigitalSignatureService signatureService;
+    @Autowired private ApiController apiController;
 
     @BeforeEach
     void clear() {
-        idempotency.clear();
+        apiController.meshReset();
     }
 
     @Test
@@ -211,5 +213,63 @@ class IdempotencyConcurrencyTest {
 
         assertEquals("INVALID", result.outcome());
         assertEquals("missing_upi_pin", result.reason());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void demoReplayTriggersRealIdempotencyRejectionWithoutDebiting() throws Exception {
+        BigDecimal aliceBefore = accounts.findById("alice@demo").orElseThrow().getBalance();
+        BigDecimal bobBefore = accounts.findById("bob@demo").orElseThrow().getBalance();
+
+        ApiController.DemoSendRequest req = new ApiController.DemoSendRequest();
+        req.senderVpa = "alice@demo";
+        req.receiverVpa = "bob@demo";
+        req.amount = new BigDecimal("380.00");
+
+        var response = apiController.demoReplay(req);
+        assertEquals(200, response.getStatusCode().value());
+
+        java.util.Map<String, Object> body = (java.util.Map<String, Object>) response.getBody();
+        assertNotNull(body);
+        assertEquals("DUPLICATE_DROPPED", body.get("outcome"));
+        assertNotNull(body.get("packetHash"));
+        assertEquals(0, body.get("hopCount"));
+
+        assertEquals(aliceBefore, accounts.findById("alice@demo").orElseThrow().getBalance());
+        assertEquals(bobBefore, accounts.findById("bob@demo").orElseThrow().getBalance());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void realTimeMeshReplayWithModifiedPacketIdStillDroppedByIdempotency() throws Exception {
+        ApiController.DemoSendRequest req = new ApiController.DemoSendRequest();
+        req.senderVpa = "alice@demo";
+        req.receiverVpa = "bob@demo";
+        req.amount = new BigDecimal("380.00");
+        req.injectToMesh = true;
+
+        var res = apiController.demoReplay(req);
+        assertEquals(200, res.getStatusCode().value());
+        java.util.Map<String, Object> body = (java.util.Map<String, Object>) res.getBody();
+        assertNotNull(body);
+        assertEquals("REPLAY_INJECTED_IN_MESH", body.get("status"));
+
+        apiController.meshGossip();
+        java.util.Map<String, Object> flush = apiController.meshFlush();
+        var results = (java.util.List<java.util.Map<String, Object>>) flush.get("results");
+        assertNotNull(results);
+        assertTrue(results.stream().anyMatch(r -> "DUPLICATE_DROPPED".equals(r.get("outcome"))));
+    }
+
+    @Test
+    void insufficientBalanceReturnsInvalidAndDoesNotDebit() throws Exception {
+        BigDecimal daveBefore = accounts.findById("dave@demo").orElseThrow().getBalance();
+        MeshPacket overLimit = demoService.createPacket(
+                "dave@demo", "alice@demo", new BigDecimal("1380.00"), "1234", 5);
+
+        BridgeIngestionService.IngestResult result = bridge.ingest(overLimit, "phone-bridge", 1);
+        assertEquals("INVALID", result.outcome());
+        assertEquals("insufficient_balance", result.reason());
+        assertEquals(daveBefore, accounts.findById("dave@demo").orElseThrow().getBalance());
     }
 }
