@@ -4,7 +4,7 @@
 
 A high-performance offline fintech payment engine demonstrating **offline UPI payments routed through a Bluetooth-style delay-tolerant mesh network**. You're in a basement or disaster zone with zero connectivity. You send your friend ₹500. Your phone cryptographically signs and encrypts the payment, broadcasts it to nearby phones via Bluetooth LE, and the packet hops device-to-device until *some* phone walks outside, gets 4G, and silently uploads it to this backend. The backend decrypts, verifies the sender's ECDSA signature, deduplicates via atomic idempotency (Redis/ConcurrentHashMap), and settles.
 
-**KahinPAY** includes the **server-side banking engine**, the **mobile phone-frame app UI (CRED / Navi UPI inspired)**, plus a software simulator of the mesh so you can demo the entire end-to-end flow on a single machine without physical Bluetooth hardware.
+**KahinPAY** includes the **server-side banking engine**, the **4-screen Obsidian Cyber-Fintech UI (`Pay & Vault` → `BLE Mesh` → `Offline Ledger` → `Attack Lab`)**, plus a software simulator of the mesh and in-browser **Vercel Edge (`KahinSimEngine`)** fallback so you can demo the entire end-to-end flow on a single machine without physical Bluetooth hardware.
 
 ---
 
@@ -82,62 +82,48 @@ The interesting one is `IdempotencyConcurrencyTest` — it fires three threads d
 
 ## The demo flow (step by step)
 
-The dashboard has four buttons that walk through the full pipeline. The intended sequence:
+The dashboard guides you through a **4-screen workflow** (`1. Pay & Vault` → `2. BLE Mesh` → `3. Offline Ledger` → `4. Attack Lab`) with an **Offline BLE Mode ↔ Online 4G Mode** toggle in the bottom-left sidebar.
 
-### Step 1 — Compose a payment
+### Step 1 — Pay & Sign (`Pay & Vault`)
 
-Choose sender, receiver, amount, PIN. Click **"📤 Inject into Mesh"**.
+Choose sender (`alice@demo`, `bob@demo`, `carol@demo`, `dave@demo`), recipient, amount, and enter a 4-digit UPI PIN. Click **"Pay Securely (Offline)"**.
 
-**What actually happens on the backend:**
-- The server pretends to be the sender's phone.
-- It builds a `PaymentInstruction` with a unique nonce and current timestamp.
-- It encrypts that with the server's RSA public key (using hybrid encryption — see below).
-- It wraps the ciphertext in a `MeshPacket` with a TTL of 5.
-- It hands the packet to `phone-alice`, an offline virtual device.
+**What actually happens:**
+- In **Offline BLE Mode**, `POST /api/demo/send` builds a `PaymentInstruction` with a UUID `nonce` and `signedAt` timestamp, signs it with the sender's **ECDSA `secp256r1`** private key, encrypts it with **RSA-2048 OAEP + AES-256-GCM**, and injects the `MeshPacket` (`TTL = 5`) onto `phone-alice` (`hasInternet = false`). The UI deducts the local reserve and advances to **BLE Mesh**.
+- In **Online 4G Mode**, the packet is injected onto `phone-bridge` (`hasInternet = true`) and immediately flushed via `POST /api/mesh/flush` for instant 0-hop settlement in **Offline Ledger**.
 
-You'll see `phone-alice` now holds 1 packet.
+### Step 2 — Run gossip rounds (`BLE Mesh`)
 
-### Step 2 — Run gossip rounds
+Click **"1. Gossip Round"** (`POST /api/mesh/gossip`).
 
-Click **"🔄 Run Gossip Round"**. Then click it again.
+Each round, devices holding a packet broadcast it to nearby peers over simulated BLE, decrementing `TTL` per hop and animating glowing packets across `Sender Phone → Relay Nodes → Online Bridge`.
 
-Each round, every device that holds a packet broadcasts it to every other device within "Bluetooth range" (which, in our simulator, means everyone). TTL decrements per hop.
+### Step 3 — Bridge node walks outside (`BLE Mesh` → `Offline Ledger`)
 
-After 1 round: every device holds the packet. After 2 rounds: still every device — TTL is just lower.
+Click **"2. Bridge Upload"** (`POST /api/mesh/flush`).
 
-In the real system this would happen organically as people walk past each other in the basement.
-
-### Step 3 — Bridge node walks outside
-
-Click **"📡 Bridges Upload to Backend"**.
-
-`phone-bridge` is the only device with `hasInternet=true`. The dashboard simulates that phone walking outside and getting 4G. It POSTs every packet it holds to `/api/bridge/ingest`.
-
-The backend pipeline runs:
+`phone-bridge` is the device with `hasInternet = true`. It POSTs every packet it holds to `/api/bridge/ingest`. The backend pipeline runs:
 1. Hash the ciphertext (`SHA-256`).
-2. Try to claim the hash in the idempotency cache.
-3. If claimed: decrypt with the server's RSA private key.
-4. Verify freshness (signedAt within 24 hours).
-5. Run the debit/credit in a single DB transaction.
+2. Try to claim the hash via `IdempotencyService.claim()` (`Redis SETNX` or `ConcurrentHashMap` fallback).
+3. Decrypt with the server's RSA-2048 private key + AES-256-GCM tag verification.
+4. Verify freshness (`signedAt` within 24 hours), mandatory UPI PIN hash, and **ECDSA `secp256r1`** sender signature.
+5. Run the debit/credit in a single `@Transactional` DB transaction (returning `insufficient_balance` if balance is too low).
 
-Watch the **Account Balances** table — money has moved. Watch the **Transaction Ledger** — a new row appears.
+The UI automatically advances to **Offline Ledger**, flipping the row from pulsing amber **`Gossiping`** to emerald **`Settled`**.
 
-### Step 4 — Demonstrate idempotency (the killer feature)
+### Step 4 — Real-Time Attacks & Defense (`Attack Lab` + Inline Triggers)
 
-Reset the mesh. Inject a single packet. Run gossip 2 times. Now **all 5 devices hold the same packet, including multiple bridges in a more complex setup**.
+You can launch attacks directly from **Pay & Vault**, **BLE Mesh**, or **Attack Lab**:
+- **`⚡ Replay in Mesh` / `Race Replay in BLE Mesh` (`POST /api/demo/replay` with `injectToMesh: true`):** Clones a captured packet's ciphertext with a **new `packetId`** onto `Relay Node-1` (`stranger-1`), lets you race it through `1. Gossip Round` → `2. Bridge Upload`, and proves `Redis SETNX` catches it by ciphertext hash (`DUPLICATE_DROPPED`).
+- **`⚔️ Spoof (Eve)` (`POST /api/demo/spoof`):** Injects a forged transaction claiming to be `alice@demo` signed with Eve's unauthorized key, rejected at `Bank Backend` with `invalid_sender_signature`.
+- **`Simulate Replay Attack` + `Redis SETNX: ARMED` / `Vulnerable Demo: OFF` toggle:** Tests immediate replay protection against `/api/demo/replay` or compares against an unprotected baseline simulation.
 
-To really see idempotency in action, modify `MeshSimulatorService.java` to seed multiple bridge devices, or just:
-
-1. Click "Inject" once.
-2. Click "Gossip" twice.
-3. Click "Flush Bridges" — only `phone-bridge` is a bridge in the default seed, so just one upload happens.
-
-To exercise the *concurrent duplicate* case properly, run the test:
+To exercise concurrent duplicate-storm idempotency at the thread level:
 ```cmd
 mvnw.cmd test -Dtest=IdempotencyConcurrencyTest#singlePacketDeliveredByThreeBridgesSettlesExactlyOnce
 ```
 
-This test creates one packet, fires 3 threads at `BridgeIngestionService.ingest()` simultaneously, and verifies that exactly one settles, two are dropped as duplicates, and the sender is debited exactly once.
+This test creates one packet, fires 3 threads at `BridgeIngestionService.ingest()` simultaneously, and verifies that exactly one settles, two are dropped as duplicates, and the sender is debited once.
 
 ---
 
@@ -263,57 +249,64 @@ See `DigitalSignatureService.java` and `BridgeIngestionService.java`.
 
 ## Distributed Deployment with Redis & Docker
 
-The system features an active-fallback architecture:
-1. **Zero-Setup Mode (Default):** Runs immediately in memory with `ConcurrentHashMap`.
-2. **Distributed Production Mode:** Spin up Redis via Docker Compose:
+The system features an active-fallback architecture (`upi.mesh.idempotency.use-redis=true` by default in `application.properties`):
+1. **Distributed Redis Mode (Default when Docker is running):** Spin up Redis via Docker Compose:
    ```bash
    docker compose up -d
    ```
-   Set `upi.mesh.idempotency.use-redis=true` in `application.properties`. Idempotency claims will use atomic Redis `SETNX` commands with a 24-hour TTL, coordinated across multiple backend instances. Inspect keys in real time at **http://localhost:8081** (Redis Commander).
+   Idempotency claims use atomic Redis `SETNX` commands with a 24-hour TTL, coordinated across backend instances. Inspect keys in real time at **http://localhost:8081** (Redis Commander).
+2. **Zero-Setup Fallback Mode:** If Redis is not running on `localhost:6379` (or if `upi.mesh.idempotency.use-redis=false`), `IdempotencyService` automatically fails over to JVM-local `ConcurrentHashMap.putIfAbsent`.
+3. **Vercel Static Edge Mode:** Root `index.html`, `styles.css`, `app.js`, and `vercel.json` automatically activate `KahinSimEngine` in the browser when no `/api/*` backend is present.
 
 ## File-by-file walkthrough
 
 ```
 upi-offline-mesh/
-├── pom.xml                                  Maven build, Spring Boot 3.3, Java 17
+├── pom.xml                                  Maven build, Spring Boot 3.3.5, Java 17
 ├── mvnw, mvnw.cmd                           Maven wrapper (no install needed)
+├── Dockerfile                               Multi-stage production Spring Boot build
+├── docker-compose.yml                       Redis 7 + Redis Commander
+├── vercel.json                              Static Vercel deployment config
+├── index.html, styles.css, app.js           Root static frontend (Vercel Edge fallback)
 ├── README.md                                this file
 └── src/main/
     ├── resources/
-    │   ├── application.properties           H2 in-memory DB, port 8080, TTLs
-    │   └── templates/dashboard.html         The interactive demo UI
+    │   ├── application.properties           H2 (DB_CLOSE_DELAY=-1), Redis SETNX, TTLs
+    │   ├── static/                          Mirrored index.html, styles.css, app.js
+    │   └── templates/dashboard.html         4-screen Obsidian Cyber-Fintech UI
     └── java/com/demo/upimesh/
         ├── UpiMeshApplication.java          Spring Boot main class
         │
         ├── model/                           ── Domain layer
         │   ├── Account.java                 JPA entity. @Version = optimistic lock
         │   ├── AccountRepository.java       Spring Data JPA
-        │   ├── Transaction.java             Settled-tx ledger. unique idx on packetHash
+        │   ├── Transaction.java             Settled/rejected ledger. unique idx on packetHash
         │   ├── TransactionRepository.java   Spring Data JPA
         │   ├── MeshPacket.java              Wire format. Outer fields readable, ciphertext opaque
-        │   └── PaymentInstruction.java      Decrypted payload (sender/receiver/amount/nonce/time)
+        │   └── PaymentInstruction.java      Decrypted payload (sender/receiver/amount/nonce/time/sig)
         │
         ├── crypto/                          ── Cryptography layer
         │   ├── ServerKeyHolder.java         Generates RSA-2048 keypair on startup
-        │   └── HybridCryptoService.java     RSA-OAEP + AES-256-GCM encrypt/decrypt + ciphertext hash
+        │   ├── HybridCryptoService.java     RSA-OAEP + AES-256-GCM encrypt/decrypt + ciphertext hash
+        │   └── DigitalSignatureService.java ECDSA NIST P-256 (secp256r1) sign & verify
         │
         ├── service/                         ── Business logic
-        │   ├── DemoService.java             Seeds accounts, simulates a sender phone
+        │   ├── DemoService.java             Seeds accounts with ECDSA keys, simulates sender phone
         │   ├── VirtualDevice.java           One simulated phone in the mesh
         │   ├── MeshSimulatorService.java    Gossip protocol across virtual devices
-        │   ├── IdempotencyService.java      ConcurrentHashMap = JVM-local Redis SETNX
+        │   ├── IdempotencyService.java      Redis SETNX with ConcurrentHashMap active fallback
         │   ├── SettlementService.java       @Transactional debit + credit + ledger insert
-        │   └── BridgeIngestionService.java  THE pipeline: hash → claim → decrypt → freshness → settle
+        │   └── BridgeIngestionService.java  THE pipeline: hash → claim → decrypt → freshness → PIN → ECDSA → settle
         │
         ├── controller/                      ── HTTP layer
-        │   ├── ApiController.java           All REST endpoints
+        │   ├── ApiController.java           All REST endpoints (including /demo/replay & /demo/spoof)
         │   └── DashboardController.java     Serves the dashboard HTML at /
         │
         └── config/
             └── AppConfig.java               @EnableScheduling for cache eviction
 
 src/test/java/com/demo/upimesh/
-└── IdempotencyConcurrencyTest.java          The 3-bridges-at-once test + tamper test
+└── IdempotencyConcurrencyTest.java          10 integration/concurrency/crypto/replay tests
 ```
 
 ---
@@ -327,7 +320,9 @@ src/test/java/com/demo/upimesh/
 | GET | `/api/accounts` | All accounts and balances |
 | GET | `/api/transactions` | Last 20 transactions |
 | GET | `/api/mesh/state` | Current state of every virtual device |
-| POST | `/api/demo/send` | Simulate sender phone — encrypt + inject packet |
+| POST | `/api/demo/send` | Simulate sender phone — sign + encrypt + inject packet |
+| POST | `/api/demo/replay` | Replay captured packet (instant `DUPLICATE_DROPPED` or `injectToMesh: true` mesh race) |
+| POST | `/api/demo/spoof` | Inject forged ECDSA signature packet (Eve) into mesh |
 | POST | `/api/mesh/gossip` | Run one round of gossip across the mesh |
 | POST | `/api/mesh/flush` | Bridges with internet upload to backend (parallel) |
 | POST | `/api/mesh/reset` | Clear mesh + idempotency cache |
@@ -371,11 +366,18 @@ Run all tests:
 mvnw.cmd test
 ```
 
-The three included tests:
+The **10 included tests** in `IdempotencyConcurrencyTest`:
 
-- **`encryptDecryptRoundTrip`** — sanity-check that hybrid encryption is symmetric.
-- **`tamperedCiphertextIsRejected`** — flip a byte in the ciphertext, verify that `BridgeIngestionService` returns `INVALID` instead of crashing or settling.
-- **`singlePacketDeliveredByThreeBridgesSettlesExactlyOnce`** — the headline test. Three threads, one packet, simultaneous delivery. Asserts exactly one `SETTLED`, two `DUPLICATE_DROPPED`, and that the sender's balance changed by exactly the amount once.
+- **`singlePacketDeliveredByThreeBridgesSettlesExactlyOnce`** — Three threads, one packet, simultaneous delivery. Asserts exactly one `SETTLED`, two `DUPLICATE_DROPPED`, and that the sender's balance changed once.
+- **`tamperedCiphertextIsRejected`** — Flips a byte in ciphertext and verifies `INVALID`.
+- **`encryptDecryptRoundTrip`** — Sanity-check that hybrid RSA+AES encryption and ECDSA signing are symmetric.
+- **`spoofedSenderPaymentIsRejectedWhenSignatureDoesNotMatchSenderKey`** — Verifies Eve's forged ECDSA signature returns `INVALID` (`invalid_sender_signature`).
+- **`missingSenderSignatureIsRejected`** — Verifies unsigned packets return `INVALID` (`missing_sender_signature`).
+- **`emptyOrInvalidPinIsRejectedBeforeCreatingPacket`** — Enforces mandatory 4-digit UPI PIN before packet creation.
+- **`packetWithMissingPinHashIsRejectedByBridge`** — Verifies bridge rejects missing PIN hash (`missing_upi_pin`).
+- **`demoReplayTriggersRealIdempotencyRejectionWithoutDebiting`** — Verifies `/api/demo/replay` hits `IdempotencyService` (`DUPLICATE_DROPPED`) without debiting balances.
+- **`realTimeMeshReplayWithModifiedPacketIdStillDroppedByIdempotency`** — Verifies cloned ciphertext with a rewritten `packetId` injected into mesh is still dropped by `IdempotencyService` after gossip + flush.
+- **`insufficientBalanceReturnsInvalidAndDoesNotDebit`** — Verifies over-balance transfers return `INVALID` (`insufficient_balance`) without debiting.
 
 ---
 
